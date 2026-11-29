@@ -1,0 +1,184 @@
+#!/bin/sh
+#
+# commit-msg
+# https://github.com/half0wl/dotfiles
+#
+# A Git `commit-msg` hook that rejects commit messages not in this format:
+#
+#   <type>(<scope>): <description>
+#
+#   <optional body>
+#
+# It checks, in order:
+#
+#   1. Line length: no line is over 79 characters. A repository-local
+#      `core.hooksPath` replaces the global hooks entirely, so this carries
+#      over the same rule from the global `commit-msg` hook in dotfiles.
+#
+#   2. Subject format: the first line must be `<type>(<scope>): <description>`.
+#      The type is one of `feat`, `fix`, `refactor`, `chore`, `docs` or
+#      `test`. The scope is required and can't contain spaces or brackets.
+#      The description can't end with a period. Subjects Git writes itself
+#      (`Merge ...`, `Revert ...`, `fixup! ...`, `squash! ...`,
+#      `amend! ...`) are exempt, so merges and `git commit --fixup` still
+#      work.
+#
+#   3. Subject length: the whole subject is at most 72 characters, and the
+#      description part at most 50.
+#
+# Comment lines (`# ...`) and anything below the `git commit -v` scissors
+# line are skipped, since Git strips them from the final message.
+#
+# ONLY works on Git repositories. Requires a POSIX `sh`, `awk`, `grep` and
+# `sed`, so it runs anywhere Git does, including GUI clients.
+#
+# Git runs it before every commit with the message file as its only
+# argument. A rejected message aborts the commit, and the message is kept in
+# `.git/COMMIT_EDITMSG`, so `git commit -e -F .git/COMMIT_EDITMSG` reopens
+# it. `git commit --no-verify` skips the hook for a one-off.
+#
+# Usage:
+#
+#   ./commit-msg FILE     Check the commit message in FILE. Exits non-zero,
+#                         printing why, if it breaks a rule.
+#
+#   ./commit-msg --help   Show a summary of the above.
+#
+# To use this hook in other repositories:
+#
+#   1. Copy it into the repository's `.githooks/` directory. Keep the name
+#      `commit-msg`, since that's the file Git looks for, and keep it
+#      executable:
+#
+#      ```sh
+#      mkdir -p .githooks
+#      cp path/to/commit-msg .githooks/
+#      chmod +x .githooks/commit-msg
+#      ```
+#
+#   2. Point Git at it, once per clone:
+#
+#      ```sh
+#      git config core.hooksPath .githooks
+#      ```
+#
+#      This replaces your global hooks for that repository, so copy any
+#      other global hooks you rely on into `.githooks/` too.
+#
+set -eu
+
+max_line=79
+max_subject=72
+max_description=50
+types='feat|fix|refactor|chore|docs|test'
+
+prog="./$(basename -- "$0")"
+
+die() {
+  echo "$prog: $*" >&2
+  exit 2
+}
+
+usage_error() {
+  echo "$prog: $*" >&2
+  echo "Try '$prog --help' for more information." >&2
+  exit 2
+}
+
+show_help() {
+  cat <<EOF
+Usage: $prog FILE
+  or:  $prog --help
+
+A Git \`commit-msg\` hook that rejects commit messages not in this format:
+
+  <type>(<scope>): <description>
+
+  <optional body>
+
+It checks that:
+  - no line is over $max_line characters;
+  - the subject is \`<type>(<scope>): <description>\`, where type is one of
+    ${types}, the scope is required, and the description has no
+    trailing period;
+  - the subject is at most $max_subject characters, and the description at
+    most $max_description.
+
+Subjects Git writes itself (Merge, Revert, fixup!, squash!, amend!) are
+exempt. Comment lines and anything below the \`git commit -v\` scissors line
+are skipped.
+
+Install it as \`.githooks/commit-msg\` in a repository, then run:
+
+  git config core.hooksPath .githooks
+
+<https://github.com/half0wl/dotfiles>
+EOF
+  exit 0
+}
+
+case "${1:-}" in
+-h | --help) show_help ;;
+"") usage_error "missing commit message file" ;;
+-*) usage_error "unrecognized option '$1'" ;;
+esac
+if [ "$#" -gt 1 ]; then
+  usage_error "expected one commit message file, got $#"
+fi
+file="$1"
+
+if ! git rev-parse --git-dir >/dev/null 2>&1; then
+  die "not in a git repository"
+fi
+if [ ! -f "$file" ]; then
+  die "no such file: $file"
+fi
+
+# 1. Line length. Stop at the scissors line and skip comments, since Git
+# strips both from the message it records.
+if ! awk -v max="$max_line" '
+  /^# -+ >8 -+$/ { exit }
+  /^#/ { next }
+  length($0) > max {
+    printf "Commit message line %d is %d chars, max is %d:\n%s\n", \
+      NR, length($0), max, $0
+    bad = 1
+  }
+  END { exit bad }
+' "$file" >&2; then
+  exit 1
+fi
+
+# The subject is the first line that's neither a comment nor blank.
+subject=$(grep -v '^#' "$file" | sed -n '/./{p;q;}')
+
+# Git writes these subjects itself, for merges, reverts, and
+# `git commit --fixup` / `--squash`. They're left as they are.
+case "$subject" in
+Merge\ * | Revert\ * | fixup!\ * | squash!\ * | amend!\ *) exit 0 ;;
+esac
+
+# 2. Subject format. After the colon and space, the description must start
+# with a non-space character and not end with a period.
+if ! printf '%s\n' "$subject" |
+  grep -Eq "^($types)\([^()[:space:]]+\): [^[:space:]].*[^.]$"; then
+  printf '%s\n' \
+    "Commit subject must look like \`<type>(<scope>): <description>\`," \
+    "with type one of: ${types}, a scope, and no trailing period. Got:" \
+    "$subject" >&2
+  exit 1
+fi
+
+# 3. Subject and description length.
+if [ "${#subject}" -gt "$max_subject" ]; then
+  printf 'Commit subject is %d chars, max is %d:\n%s\n' \
+    "${#subject}" "$max_subject" "$subject" >&2
+  exit 1
+fi
+
+description=${subject#*: }
+if [ "${#description}" -gt "$max_description" ]; then
+  printf 'Subject description is %d chars, max is %d:\n%s\n' \
+    "${#description}" "$max_description" "$description" >&2
+  exit 1
+fi
