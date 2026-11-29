@@ -5,3 +5,7 @@ if [[ -z $WAYLAND_DISPLAY && -z $DISPLAY && $(tty) == /dev/tty1 ]]; then
   exec /usr/lib/x86_64-linux-gnu/libexec/plasma-dbus-run-session-if-needed \
     /usr/bin/startplasma-wayland
 fi
+
+
+# Added by Antigravity CLI installer
+export PATH="/home/ray/.local/bin:$PATH"

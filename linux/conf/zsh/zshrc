@@ -166,3 +166,7 @@ for f in /usr/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh \
   fi
 done
 unset f
+
+
+# Added by Antigravity CLI installer
+export PATH="/home/ray/.local/bin:$PATH"

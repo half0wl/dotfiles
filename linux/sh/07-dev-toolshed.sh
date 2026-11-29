@@ -55,6 +55,7 @@
 #   Claude Code      curl installer (claude.ai)
 #   Ollama           curl installer (ollama.com)
 #   pi               curl installer (pi.dev)
+#   Antigravity CLI  curl installer (antigravity.google)
 #   Incus + QEMU     apt (Debian), for VMs and system containers
 #   Podman           apt (Debian), rootless
 
@@ -103,6 +104,7 @@ CURL_INSTALLERS=(
   "Claude Code|claude|curl -fsSL https://claude.ai/install.sh | bash"
   "Ollama|ollama|curl -fsSL https://ollama.com/install.sh | sh"
   "pi|pi|curl -fsSL https://pi.dev/install.sh | sh"
+  "Antigravity CLI|agy|curl -fsSL https://antigravity.google/cli/install.sh | bash"
 )
 
 VM_PACKAGES=(
