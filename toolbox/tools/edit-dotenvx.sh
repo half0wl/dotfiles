@@ -18,9 +18,14 @@
 # nothing is written.
 #
 # ONLY works on Git repositories, and ONLY on Linux. Requires mise
-# (https://mise.jdx.dev) and an `edit-dotenvx.mise.toml` next to this script
-# that pins dotenvx and jq; mise installs them on first run and reuses them
-# after that. Other installs of either are never used.
+# (https://mise.jdx.dev) and a config that pins dotenvx and jq; mise
+# installs them on first run and reuses them after that. Other installs of
+# either are never used. The config is the first of these that exists:
+#
+#   1. `edit-dotenvx.mise.toml` next to this script, for a copy that brings
+#      its own pins.
+#   2. `mise.toml` at the repository root, for a repository that already
+#      pins both there.
 #
 # This script always runs from the root of the Git repository it lives in
 # regardless of where it's invoked in the repo's directory tree, and edits
@@ -44,13 +49,15 @@
 #
 # To use this script in other repositories:
 #
-#   1. Place `edit-dotenvx.sh` & `edit-dotenvx.mise.toml` in the same
-#      directory anywhere in the repository. Nothing in either needs editing.
+#   1. Place `edit-dotenvx.sh` anywhere in the repository. If the
+#      repository's `mise.toml` doesn't pin dotenvx and jq, place
+#      `edit-dotenvx.mise.toml` next to it too. Nothing in either needs
+#      editing.
 #
-#   2. You may need to `mise trust` it once per clone:
+#   2. You may need to `mise trust` the config once per clone:
 #
 #      ```sh
-#      mise trust path/to/edit-dotenvx.mise.toml
+#      mise trust path/to/edit-dotenvx.mise.toml   # or path/to/mise.toml
 #      ```
 #
 #   3. Make sure `.env.keys` is listed in `.gitignore`.
@@ -85,13 +92,14 @@ when the editor exits. Values you don't touch keep their exact
 ciphertext, so the git diff shows only the keys you changed.
 
 ONLY works on Git repositories, and ONLY on Linux. Requires mise
-(https://mise.jdx.dev) and an \`edit-dotenvx.mise.toml\` next to this script
-that pins dotenvx and jq; mise installs them on first run and reuses them
-after that. Other installs of either are never used.
+(https://mise.jdx.dev) and a config that pins dotenvx and jq: an
+\`edit-dotenvx.mise.toml\` next to this script if there is one, otherwise the
+\`mise.toml\` at the repository root. mise installs them on first run and
+reuses them after that. Other installs of either are never used.
 
 mise must trust the config once per clone:
 
-  mise trust path/to/edit-dotenvx.mise.toml
+  mise trust path/to/edit-dotenvx.mise.toml   # or path/to/mise.toml
 
 This script always runs from the root of the Git repository it lives in,
 and edits the \`.env\` there. It needs \`.env.keys\` next to it, and refuses
@@ -130,10 +138,8 @@ if ! repo_root="$(git -C "$script_dir" rev-parse --show-toplevel \
   die "$script_dir isn't in a git repository; run git init"
 fi
 
-# This script's own mise config lives next to it. The errors below print
-# what it should contain, so a copied script can always be set up again.
-config_name="edit-dotenvx.mise.toml"
-config_file="$script_dir/$config_name"
+# The errors below print what the config should contain, so a copied script
+# can always be set up again.
 config_example='[tools]
 dotenvx = "2.38.2"
 jq = "1.8.2"'
@@ -153,15 +159,28 @@ if ! command -v mise >/dev/null; then
   die "mise not found; install it from https://mise.jdx.dev"
 fi
 
-if [ ! -f "$config_file" ]; then
-  die_with_config_example "no $config_file; create it with:"
+# Pick the config: this script's own edit-dotenvx.mise.toml if there is one,
+# otherwise the repository's mise.toml.
+own_config_name="edit-dotenvx.mise.toml"
+if [ -f "$script_dir/$own_config_name" ]; then
+  config_dir="$script_dir"
+  config_name="$own_config_name"
+elif [ -f "$repo_root/mise.toml" ]; then
+  config_dir="$repo_root"
+  config_name="mise.toml"
+else
+  die_with_config_example "no $script_dir/$own_config_name or" \
+    "$repo_root/mise.toml; create either with:"
 fi
+config_file="$config_dir/$config_name"
 
-# Run mise from this file's directory, and tell it to look only for this
-# script's config name. That keeps the repository's own mise.toml (its pins,
-# [env], hooks and trust state) out of it entirely.
+# Run mise from the config's directory, and tell it to look only for that
+# config's name. With this script's own config, that keeps the repository's
+# mise.toml (its pins, [env], hooks and trust state) out of it entirely.
+# With the repository's mise.toml, it keeps out mise.local.toml and other
+# config files that could override its pins.
 run_mise() {
-  (cd "$script_dir" &&
+  (cd "$config_dir" &&
     MISE_OVERRIDE_CONFIG_FILENAMES="$config_name" mise "$@")
 }
 
@@ -187,7 +206,7 @@ for tool in dotenvx jq; do
     die "mise couldn't read $config_file (see its error above)"
   if [ "$source_path" != "$config_file" ]; then
     die_with_config_example "$tool isn't pinned in $config_file;" \
-      "it should contain:"
+      "its [tools] should contain:"
   fi
 done
 
