@@ -11,20 +11,21 @@
 # wrapped, so their lines stay as long as they are.
 #
 # ONLY works on Git repositories. Requires mise (https://mise.jdx.dev) and a
-# config that pins Bun and Prettier; mise installs them on first run and
-# reuses them after that. Other installs of either are never used. The
-# config is the first of these that exists:
+# config that pins Prettier plus a runtime to run it with: Node if the config
+# pins it, otherwise Bun. mise installs them on first run and reuses them
+# after that. Other installs of any of them are never used. The config is
+# the first of these that exists:
 #
 #   1. `format-markdown.mise.toml` next to this script, for a copy that
 #      brings its own pins.
 #   2. `mise.toml` at the repository root, for a repository that already
-#      pins both there. Setting `npm.package_manager = "bun"` under its
-#      `[settings]` lets mise install Prettier with Bun; otherwise mise
-#      needs npm to install it.
+#      pins Prettier and Node or Bun there. Setting
+#      `npm.package_manager = "bun"` under its `[settings]` lets mise
+#      install Prettier with Bun; otherwise mise needs npm to install it.
 #
 # This script always runs from the root of the Git repository it lives in
 # regardless of where it's invoked in the repo's directory tree, and
-# recursively formats every `*.md` file under it.
+# recursively formats every `*.md` file under it. Symlinks are skipped.
 #
 # It honors `.gitignore` (including nested ones), `.git/info/exclude`, &
 # global excludes.
@@ -61,7 +62,7 @@
 # To use this script in other repositories:
 #
 #   1. Place `format-markdown.sh` anywhere in the repository. If the
-#      repository's `mise.toml` doesn't pin Bun and Prettier, place
+#      repository's `mise.toml` doesn't pin Prettier and Node or Bun, place
 #      `format-markdown.mise.toml` next to it too. Nothing in either needs
 #      editing.
 #
@@ -119,10 +120,11 @@ standard style. Headings, long URLs, tables and code blocks can't be
 wrapped, so their lines stay as long as they are.
 
 ONLY works on Git repositories. Requires mise (https://mise.jdx.dev) and a
-config that pins Bun and Prettier: a \`format-markdown.mise.toml\` next to
-this script if there is one, otherwise the \`mise.toml\` at the repository
-root. mise installs them on first run and reuses them after that. Other
-installs of either are never used.
+config that pins Prettier plus a runtime to run it with, Node if pinned,
+otherwise Bun: a \`format-markdown.mise.toml\` next to this script if there
+is one, otherwise the \`mise.toml\` at the repository root. mise installs
+them on first run and reuses them after that. Other installs of any of them
+are never used.
 
 mise must trust the config once per clone:
 
@@ -133,7 +135,7 @@ config's directory instead.
 
 This script always runs from the root of the Git repository it lives in
 regardless of where it's invoked in the repo's directory tree, and
-recursively formats every \`*.md\` file under it.
+recursively formats every \`*.md\` file under it. Symlinks are skipped.
 
 It honors \`.gitignore\` (including nested ones), \`.git/info/exclude\`, &
 global excludes.
@@ -253,29 +255,47 @@ if grep -q ': untrusted$' <<<"$trust_status"; then
   exit 2
 fi
 
-# Bun and Prettier must be pinned in that exact file. Otherwise mise would
-# quietly fall back to whatever your global config, or another
-# $config_name further up, has. mise ls reports where each pin came from.
-for tool in bun npm:prettier; do
-  source_path="$(run_mise ls --local --json "$tool" |
+# Tools only count when they're pinned in that exact file. Otherwise mise
+# would quietly fall back to whatever your global config, or another
+# $config_name further up, has. mise ls reports where each pin came from,
+# and prints an empty list for a tool that isn't pinned anywhere.
+is_pinned() {
+  local source_path
+  source_path="$(run_mise ls --local --json "$1" |
     sed -n 's/^ *"path": *"\(.*\)",\{0,1\}$/\1/p' | head -n 1)" ||
     die "mise couldn't read $config_file (see its error above)"
-  if [ "$source_path" != "$config_file" ]; then
-    die_with_config_example "$tool isn't pinned in $config_file;" \
-      "it should contain:"
-  fi
-done
+  [ "$source_path" = "$config_file" ]
+}
 
-# Install the pinned Bun and Prettier if needed. Naming the tools stops mise
-# installing everything in your global config too.
-run_mise install --quiet bun npm:prettier ||
-  die "mise couldn't install Bun and Prettier (see its error above)"
+if ! is_pinned npm:prettier; then
+  die_with_config_example "npm:prettier isn't pinned in $config_file;" \
+    "it should contain:"
+fi
+
+# Run Prettier with Node when the config pins it, since that's what the
+# repository itself runs on. Otherwise fall back to Bun.
+if is_pinned node; then
+  runtime="node"
+  runtime_name="Node"
+elif is_pinned bun; then
+  runtime="bun"
+  runtime_name="Bun"
+else
+  die_with_config_example "neither node nor bun is pinned in" \
+    "$config_file; it should contain:"
+fi
+
+# Install the pinned runtime and Prettier if needed. Naming the tools stops
+# mise installing everything in your global config too.
+run_mise install --quiet "$runtime" npm:prettier ||
+  die "mise couldn't install $runtime_name and Prettier (see its error above)"
 
 # Use the exact pinned binaries, never a lookup on PATH. Otherwise any other
-# prettier or bun earlier on PATH would win: a global npm, pnpm or Homebrew
-# install, or a node_modules/.bin added by direnv or a mise [env] setting.
-bun_bin="$(run_mise which bun)" ||
-  die "mise couldn't find the pinned Bun (see its error above)"
+# prettier, node or bun earlier on PATH would win: a global npm, pnpm or
+# Homebrew install, or a node_modules/.bin added by direnv or a mise [env]
+# setting.
+runtime_bin="$(run_mise which "$runtime")" ||
+  die "mise couldn't find the pinned $runtime_name (see its error above)"
 prettier_bin="$(run_mise which prettier)" ||
   die "mise couldn't find the pinned Prettier (see its error above)"
 
@@ -318,10 +338,15 @@ if [ "${#own_prettier[@]}" -gt 0 ]; then
 fi
 
 # Ask git which files count: tracked ones, plus untracked ones it doesn't
-# ignore. Files deleted from disk but still tracked are skipped.
+# ignore. Files deleted from disk but still tracked are skipped, and so are
+# symlinks: Prettier refuses to format them, and their targets are either
+# formatted in their own right or live outside this repository. Skipped
+# symlinks are reported on stderr, so --check output stays bare paths.
 targets=()
 while IFS= read -r -d '' file; do
-  if [ -f "$file" ]; then
+  if [ -L "$file" ]; then
+    echo "[skipping symlink] $file -> $(readlink -- "$file")" >&2
+  elif [ -f "$file" ]; then
     targets+=("$file")
   fi
 done < <(git ls-files -z --cached --others --exclude-standard -- '*.md')
@@ -334,12 +359,12 @@ if [ "${#targets[@]}" -eq 0 ]; then
 fi
 
 # Prettier's launcher calls `node`, and depending on how mise installed it,
-# it may be a shell shim rather than the JS file itself. So put a `node` that
-# is really Bun first on PATH: Bun acts as Node when it's run by that name.
-# This also stops any other Node on PATH being picked up.
+# it may be a shell shim rather than the JS file itself. So put the pinned
+# runtime first on PATH under the name `node`. Bun acts as Node when it's
+# run by that name. This also stops any other Node on PATH being picked up.
 node_shim_dir="$(mktemp -d)"
 trap 'rm -rf -- "$node_shim_dir"' EXIT
-ln -s -- "$bun_bin" "$node_shim_dir/node"
+ln -s -- "$runtime_bin" "$node_shim_dir/node"
 
 run_prettier() {
   PATH="$node_shim_dir:$PATH" "$prettier_bin" \
