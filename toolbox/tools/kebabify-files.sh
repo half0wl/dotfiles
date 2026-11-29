@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# format-to-kebab-case.sh
+# kebabify-files.sh
 # https://github.com/half0wl/dotfiles
 #
 # Renames files and directories in a Git repository to kebab-case.
@@ -45,25 +45,24 @@
 #
 # Usage:
 #
-#   ./format-to-kebab-case.sh           Rename every path that breaks the
-#                                       rules, in place, and print each one
-#                                       as `old -> new`. Exits non-zero if
-#                                       any rename was skipped.
+#   ./kebabify-files.sh           Rename every path that breaks the rules,
+#                                 in place, and print each one as
+#                                 `old -> new`. Exits non-zero if any
+#                                 rename was skipped.
 #
-#   ./format-to-kebab-case.sh --check   List paths that break the rules,
-#                                       each with the name it should have.
-#                                       Exits non-zero if any do, so it can
-#                                       function as a CI gate or pre-commit
-#                                       hook.
+#   ./kebabify-files.sh --check   List paths that break the rules, each
+#                                 with the name it should have. Exits
+#                                 non-zero if any do, so it can function as
+#                                 a CI gate or pre-commit hook.
 #
-#   ./format-to-kebab-case.sh --count   Print a count of paths that break
-#                                       the rules.
+#   ./kebabify-files.sh --count   Print a count of paths that break the
+#                                 rules.
 #
-#   ./format-to-kebab-case.sh --help    Show a summary of the above.
+#   ./kebabify-files.sh --help    Show a summary of the above.
 #
 # To use this script in other repositories:
 #
-#   1. Place `format-to-kebab-case.sh` anywhere in the repository.
+#   1. Place `kebabify-files.sh` anywhere in the repository.
 #
 #   2. Edit `exempt_names` below to match the names your tools require, and
 #      `exempt_dirs` to list any directories to leave alone entirely.
