@@ -11,9 +11,16 @@
 # wrapped, so their lines stay as long as they are.
 #
 # ONLY works on Git repositories. Requires mise (https://mise.jdx.dev) and a
-# `format-markdown.mise.toml` next to this script that pins Bun and Prettier;
-# mise installs them on first run and reuses them after that. Other installs
-# of either are never used.
+# config that pins Bun and Prettier; mise installs them on first run and
+# reuses them after that. Other installs of either are never used. The
+# config is the first of these that exists:
+#
+#   1. `format-markdown.mise.toml` next to this script, for a copy that
+#      brings its own pins.
+#   2. `mise.toml` at the repository root, for a repository that already
+#      pins both there. Setting `npm.package_manager = "bun"` under its
+#      `[settings]` lets mise install Prettier with Bun; otherwise mise
+#      needs npm to install it.
 #
 # This script always runs from the root of the Git repository it lives in
 # regardless of where it's invoked in the repo's directory tree, and
@@ -53,17 +60,19 @@
 #
 # To use this script in other repositories:
 #
-#   1. Place `format-markdown.sh` & `format-markdown.mise.toml` in the same
-#      directory anywhere in the repository. Nothing in either needs editing.
+#   1. Place `format-markdown.sh` anywhere in the repository. If the
+#      repository's `mise.toml` doesn't pin Bun and Prettier, place
+#      `format-markdown.mise.toml` next to it too. Nothing in either needs
+#      editing.
 #
-#   2. You may need to `mise trust` it once per clone:
+#   2. You may need to `mise trust` the config once per clone:
 #
 #      ```sh
-#      mise trust path/to/format-markdown.mise.toml
+#      mise trust path/to/format-markdown.mise.toml   # or path/to/mise.toml
 #      ```
 #
 #      In CI, where every run starts fresh, set `MISE_TRUSTED_CONFIG_PATHS`
-#      to the script's directory instead.
+#      to the config's directory instead.
 #
 set -euo pipefail
 
@@ -110,16 +119,17 @@ standard style. Headings, long URLs, tables and code blocks can't be
 wrapped, so their lines stay as long as they are.
 
 ONLY works on Git repositories. Requires mise (https://mise.jdx.dev) and a
-\`format-markdown.mise.toml\` next to this script that pins Bun and Prettier;
-mise installs them on first run and reuses them after that. Other installs
-of either are never used.
+config that pins Bun and Prettier: a \`format-markdown.mise.toml\` next to
+this script if there is one, otherwise the \`mise.toml\` at the repository
+root. mise installs them on first run and reuses them after that. Other
+installs of either are never used.
 
 mise must trust the config once per clone:
 
-  mise trust path/to/format-markdown.mise.toml
+  mise trust path/to/format-markdown.mise.toml   # or path/to/mise.toml
 
 In CI, where every run starts fresh, set \`MISE_TRUSTED_CONFIG_PATHS\` to the
-script's directory instead.
+config's directory instead.
 
 This script always runs from the root of the Git repository it lives in
 regardless of where it's invoked in the repo's directory tree, and
@@ -179,10 +189,8 @@ if ! repo_root="$(git -C "$script_dir" rev-parse --show-toplevel \
   die "$script_dir isn't in a git repository; run git init"
 fi
 
-# This script's own mise config lives next to it. The errors below print
-# what it should contain, so a copied script can always be set up again.
-config_name="format-markdown.mise.toml"
-config_file="$script_dir/$config_name"
+# The errors below print what the config should contain, so a copied script
+# can always be set up again.
 config_example='[settings]
 npm.package_manager = "bun"
 
@@ -205,15 +213,28 @@ die_with_config_example() {
   exit 2
 }
 
-if [ ! -f "$config_file" ]; then
-  die_with_config_example "no $config_file; create it with:"
+# Pick the config: this script's own format-markdown.mise.toml if there is
+# one, otherwise the repository's mise.toml.
+own_config_name="format-markdown.mise.toml"
+if [ -f "$script_dir/$own_config_name" ]; then
+  config_dir="$script_dir"
+  config_name="$own_config_name"
+elif [ -f "$repo_root/mise.toml" ]; then
+  config_dir="$repo_root"
+  config_name="mise.toml"
+else
+  die_with_config_example "no $script_dir/$own_config_name or" \
+    "$repo_root/mise.toml; create either with:"
 fi
+config_file="$config_dir/$config_name"
 
-# Run mise from this file's directory, and tell it to look only for this
-# script's config name. That keeps the repository's own mise.toml (its pins,
-# [env], hooks and trust state) out of it entirely.
+# Run mise from the config's directory, and tell it to look only for that
+# config's name. With this script's own config, that keeps the repository's
+# mise.toml (its pins, [env], hooks and trust state) out of it entirely.
+# With the repository's mise.toml, it keeps out mise.local.toml and other
+# config files that could override its pins.
 run_mise() {
-  (cd "$script_dir" &&
+  (cd "$config_dir" &&
     MISE_OVERRIDE_CONFIG_FILENAMES="$config_name" mise "$@")
 }
 
@@ -227,7 +248,7 @@ if grep -q ': untrusted$' <<<"$trust_status"; then
     echo
     echo "  mise trust $config_file"
     echo
-    echo "In CI, set MISE_TRUSTED_CONFIG_PATHS=$script_dir instead."
+    echo "In CI, set MISE_TRUSTED_CONFIG_PATHS=$config_dir instead."
   } >&2
   exit 2
 fi
