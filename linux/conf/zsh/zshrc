@@ -51,6 +51,19 @@ zstyle ':completion:*' group-name ''
 zstyle ':completion:*:descriptions' format '%F{yellow}-- %d --%f'
 zstyle ':completion:*' hosts off  # disable hostname completion
 
+# Auto-load zsh completions for repo-local `./dev` scripts
+autoload -Uz add-zsh-hook
+_load_repo_dev_completion() {
+  local root script
+  root="$(git rev-parse --show-toplevel 2>/dev/null)" || return 0
+  if [[ -x "$root/dev" && "${_dev_completion_root:-}" != "$root" ]]; then
+    script="$("$root/dev" completion zsh 2>/dev/null)" || return 0
+    [[ -n "$script" ]] && eval "$script" && _dev_completion_root="$root"
+  fi
+}
+add-zsh-hook chpwd _load_repo_dev_completion
+_load_repo_dev_completion
+
 # Key bindings (emacs; keyd maps Cmd → Ctrl-layer, Option → Alt-layer)
 bindkey -e
 WORDCHARS=${WORDCHARS//[\/\-.]}      # word motions stop at / - .
