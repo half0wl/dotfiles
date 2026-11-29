@@ -36,16 +36,13 @@
 #
 # ONLY works on Git repositories, with the Cargo workspace (its root
 # `Cargo.toml`) at the repository root. Requires mise (https://mise.jdx.dev)
-# and a config that pins Rust (with the clippy and rustfmt components), jq,
-# and for `--full`, cargo-deny. mise installs them on first run and reuses
-# them after that. Other installs are never used. The config is the first of
-# these that exists:
+# and a `mise.toml` at the repository root that pins Rust (with the clippy
+# and rustfmt components), jq, and for `--full`, cargo-deny. mise installs
+# them on first run and reuses them after that.
 #
-#   1. `check-rust.mise.toml` next to this script, for a copy that brings
-#      its own pins.
-#   2. `mise.toml` at the repository root, for a repository that already
-#      pins them there (the usual case, since the Rust version belongs to
-#      the project).
+# Rust MUST be installed and managed through mise for this script. Other
+# installs (a rustup default toolchain, a distro package, Homebrew) are
+# never used, even when they're first on PATH.
 #
 # mise's Rust pin wins over a `rust-toolchain.toml`, so keep the two in
 # step if the repository has both.
@@ -78,8 +75,7 @@
 #
 #   1. Place `check-rust.sh` anywhere in the repository.
 #
-#   2. Pin the tools in the repository's `mise.toml` (or in a
-#      `check-rust.mise.toml` next to the script):
+#   2. Pin the tools in the repository's `mise.toml`:
 #
 #      ```toml
 #      [tools]
@@ -137,10 +133,12 @@ wrong, where, and how to fix it, and a summary at the end lists every check
 and the command to re-run.
 
 ONLY works on Git repositories, with the Cargo workspace at the repository
-root. Requires mise (https://mise.jdx.dev) and a config that pins Rust
-(with the clippy and rustfmt components), jq, and for \`--full\`, cargo-deny:
-a \`check-rust.mise.toml\` next to this script if there is one, otherwise the
-\`mise.toml\` at the repository root. Other installs are never used.
+root. Requires mise (https://mise.jdx.dev) and a \`mise.toml\` at the
+repository root that pins Rust (with the clippy and rustfmt components),
+jq, and for \`--full\`, cargo-deny.
+
+Rust MUST be installed and managed through mise for this script. Other
+installs are never used, even when they're first on PATH.
 
 mise must trust the config once per clone:
 
@@ -230,26 +228,19 @@ if ! command -v mise >/dev/null; then
   die "mise not found; install it from https://mise.jdx.dev"
 fi
 
-# Pick the config: this script's own check-rust.mise.toml if there is one,
-# otherwise the repository's mise.toml.
-own_config_name="check-rust.mise.toml"
-if [ -f "$script_dir/$own_config_name" ]; then
-  config_dir="$script_dir"
-  config_name="$own_config_name"
-elif [ -f "$repo_root/mise.toml" ]; then
-  config_dir="$repo_root"
-  config_name="mise.toml"
-else
-  die_with_config_example "no $script_dir/$own_config_name or" \
-    "$repo_root/mise.toml; create either with:"
-fi
+# The config is always the repository's mise.toml, since the Rust version
+# belongs to the project.
+config_dir="$repo_root"
+config_name="mise.toml"
 config_file="$config_dir/$config_name"
+if [ ! -f "$config_file" ]; then
+  die_with_config_example "no $config_file; Rust must be installed and" \
+    "managed through mise for this script. Create it with:"
+fi
 
-# Run mise from the config's directory, and tell it to look only for that
-# config's name. With this script's own config, that keeps the repository's
-# mise.toml (its pins, [env], hooks and trust state) out of it entirely.
-# With the repository's mise.toml, it keeps out mise.local.toml and other
-# config files that could override its pins.
+# Run mise from the repository root, and tell it to look only for
+# mise.toml. That keeps out mise.local.toml and other config files that
+# could override its pins.
 run_mise() {
   (cd "$config_dir" &&
     MISE_OVERRIDE_CONFIG_FILENAMES="$config_name" mise "$@")
