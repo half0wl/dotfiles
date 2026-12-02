@@ -16,7 +16,8 @@
 #
 # Notes:
 #   * Signing keys are downloaded once (they are keys, not config).
-#   * Steam's repo and key are owned by the steam-launcher package.
+#   * Steam's and Chrome's repos and keys are owned by their packages
+#     (Chrome's daily cron job restores its source list if removed).
 #   * Firefox prefs are linked by 26-config-app-firefox.sh.
 #   * Obsidian has no apt repo and updates itself in-app. Bumping its
 #     URL only affects new installs; deb_ensure skips an installed
@@ -26,6 +27,7 @@
 #   Firefox          apt (Mozilla repo, pinned)
 #   VLC              apt (Debian)
 #   Flatpak          apt (Debian), with the Discover backend
+#   Google Chrome    .deb (dl.google.com, adds Google's apt repo)
 #   Steam            .deb (steam-launcher)
 #   Little Snitch    .deb (obdev.at)
 #   Obsidian         .deb (obsidianmd/obsidian-releases)
@@ -42,6 +44,9 @@ MOZILLA_LABEL="Mozilla"
 MOZILLA_KEY_URL="https://packages.mozilla.org/apt/repo-signing-key.gpg"
 MOZILLA_KEYRING=/etc/apt/keyrings/packages.mozilla.org.asc
 
+CHROME_DEB_URL="https://dl.google.com/linux/direct"
+CHROME_DEB_URL+="/google-chrome-stable_current_amd64.deb"
+
 STEAM_DEB_URL="https://cdn.akamai.steamstatic.com/client/installer"
 STEAM_DEB_URL+="/steam.deb"
 
@@ -53,6 +58,7 @@ OBSIDIAN_DEB_URL+="/releases/download/v1.15.1/obsidian_1.15.1_amd64.deb"
 
 # .debs with no apt repo: "package|url".
 DEB_APPS=(
+  "google-chrome-stable|$CHROME_DEB_URL"
   "steam-launcher|$STEAM_DEB_URL"
   "littlesnitch|$LITTLESNITCH_DEB_URL"
   "obsidian|$OBSIDIAN_DEB_URL"
