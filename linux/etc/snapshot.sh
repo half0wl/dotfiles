@@ -200,6 +200,7 @@ LINKS=(
   "10-apps|/etc/apt/sources.list.d/mozilla.sources|\
     apt/sources.list.d/mozilla.sources"
   "10-apps|/etc/apt/preferences.d/mozilla|apt/preferences.d/mozilla"
+  "11-git-gpg|$HOME/.gnupg/gpg-agent.conf|gnupg/gpg-agent.conf"
   "07-dev-toolshed|$CFG/ghostty/config|ghostty/config"
   "07-dev-toolshed|$CFG/sublime-merge/Packages/User/\
 Preferences.sublime-settings|\
@@ -540,6 +541,7 @@ VM_PACKAGES PODMAN_PACKAGES|"
   "08-keyd||keyd"
   "09-fonts|APT_FONTS|"
   "10-apps|APT_APPS DEB_APPS|"
+  "11-git-gpg|PACKAGES|"
   "25-config-kde-debloat|REMOVE|"
   "26-config-app-firefox|PACKAGES|"
 )
