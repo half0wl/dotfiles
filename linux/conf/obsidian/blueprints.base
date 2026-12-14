@@ -1,0 +1,38 @@
+filters:
+  and:
+    - file.inFolder("blueprints")
+    - file.ext == "md"
+    - '!file.path.contains("/scratch/")'
+views:
+  - type: table
+    name: All
+    order:
+      - file.name
+      - file.mtime
+      - file.folder
+    sort:
+      - property: file.mtime
+        direction: DESC
+  - type: table
+    name: Antigravity
+    filters:
+      and:
+        - file.inFolder("blueprints/agy")
+    order:
+      - file.name
+      - file.mtime
+      - file.folder
+    sort:
+      - property: file.mtime
+        direction: DESC
+  - type: table
+    name: Claude
+    filters:
+      and:
+        - file.inFolder("blueprints/claude")
+    order:
+      - file.name
+      - file.mtime
+    sort:
+      - property: file.mtime
+        direction: DESC
