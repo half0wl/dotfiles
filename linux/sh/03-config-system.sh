@@ -29,6 +29,7 @@
 #   locales                provides locale-gen, for the locale below
 #   gdisk, parted          disk partitioning
 #   keyutils               kernel keyring tools (keyctl)
+#   fido2-tools            FIDO2 security key tools (fido2-token)
 #   inxi                   system information
 #   unzip                  .zip archives
 #   wl-clipboard           clipboard from the shell (wl-copy, wl-paste)
@@ -58,6 +59,7 @@ SYSTEM_PACKAGES=(
   gdisk
   parted
   keyutils
+  fido2-tools
   inxi
   unzip
   wl-clipboard

@@ -154,6 +154,15 @@ use `sudo` where needed), e.g. `./sh/00-set-default-dirs.sh`:
   diff -u /tmp/before.md /tmp/after.md
   ```
 
+## Tools
+
+Helpers in [`tools/`](./tools) to run when needed, not part of the setup
+sequence. They take the same `--dry-run`, `--yes` and `--help` flags.
+
+| Tool                                                             | Description                                                                                                                                                                                                                                        |
+| ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`adjust-corsair-ram-rgb.sh`](./tools/adjust-corsair-ram-rgb.sh) | Sets the Corsair Vengeance RGB DDR5 lighting, which the sticks then keep: `--color=off`, a name (`--color=blue`), hex (`--color=ff8000`) or `--color=default` for the rainbow. **If it adds the SMBus kernel parameter, reboot and run it again.** |
+
 ## Config
 
 [`conf/`](./conf) is the source of truth. Scripts never write config
