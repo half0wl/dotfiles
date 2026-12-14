@@ -19,6 +19,7 @@
 #   ~/.config/mise/config.toml         mise/
 #   ~/.config/gh/config.yml            gh/ (prefs only; auth stays out)
 #   ~/.claude/CLAUDE.md                ai/CLAUDE.md (-> AGENTS.md)
+#   ~/.gemini/config/AGENTS.md         ai/AGENTS.md
 #   ~/.config/ghostty/config           ghostty/config
 #   ~/.config/sublime-merge/Packages/User/Preferences.sublime-settings
 #   /etc/apt/sources.list.d/sublime-text.list   apt/sources.list.d/
@@ -159,6 +160,7 @@ link_configs() {
   link_conf mise/config.toml "$HOME/.config/mise/config.toml"
   link_conf gh/config.yml "$HOME/.config/gh/config.yml"
   link_conf ai/CLAUDE.md "$HOME/.claude/CLAUDE.md"
+  link_conf ai/AGENTS.md "$HOME/.gemini/config/AGENTS.md"
   link_conf ghostty/config "$HOME/.config/ghostty/config"
   link_conf sublime-merge/Preferences.sublime-settings "$MERGE_PREFS"
 }

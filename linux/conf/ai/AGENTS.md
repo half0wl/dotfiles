@@ -20,6 +20,9 @@ Read its `project/README.md` first and follow it exactly.
   point
 - Short paragraphs, punchy, conversational. Avoid repeat usage of words in
   sentences
+- Use ASCII diagrams optimized for vertical viewing (top-to-bottom, narrow
+  width) across all output, docs, and writing. Never use Mermaid or other
+  diagram languages
 - Be concise and blunt. If you see a gap in my approach, flag it directly. If
   you're uncertain, say so
 - When you get something wrong, explain what went wrong and why - don't just
