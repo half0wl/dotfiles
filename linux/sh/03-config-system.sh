@@ -30,6 +30,7 @@
 #   gdisk, parted          disk partitioning
 #   keyutils               kernel keyring tools (keyctl)
 #   fido2-tools            FIDO2 security key tools (fido2-token)
+#   pcscd                  smart card daemon (PC/SC, CCID)
 #   inxi                   system information
 #   unzip                  .zip archives
 #   wl-clipboard           clipboard from the shell (wl-copy, wl-paste)
@@ -60,6 +61,7 @@ SYSTEM_PACKAGES=(
   parted
   keyutils
   fido2-tools
+  pcscd
   inxi
   unzip
   wl-clipboard
