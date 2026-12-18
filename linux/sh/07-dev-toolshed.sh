@@ -19,6 +19,7 @@
 #   ~/.config/mise/config.toml         mise/
 #   ~/.config/gh/config.yml            gh/ (prefs only; auth stays out)
 #   ~/.claude/CLAUDE.md                ai/CLAUDE.md (-> AGENTS.md)
+#   ~/.codex/AGENTS.md                 ai/AGENTS.md
 #   ~/.gemini/config/AGENTS.md         ai/AGENTS.md
 #   ~/.config/ghostty/config           ghostty/config
 #   ~/.config/sublime-merge/Packages/User/Preferences.sublime-settings
@@ -54,6 +55,7 @@
 #   Sublime Merge    apt (Sublime HQ repo)
 #   Ghostty          installer script (mkasberg/ghostty-ubuntu)
 #   Claude Code      curl installer (claude.ai)
+#   Codex            curl installer (chatgpt.com)
 #   Ollama           curl installer (ollama.com)
 #   pi               curl installer (pi.dev)
 #   Antigravity CLI  curl installer (antigravity.google)
@@ -103,6 +105,7 @@ GHOSTTY_INSTALLER+="/ghostty-ubuntu/HEAD/install.sh"
 # name|command it provides|install command
 CURL_INSTALLERS=(
   "Claude Code|claude|curl -fsSL https://claude.ai/install.sh | bash"
+  "Codex|codex|curl -fsSL https://chatgpt.com/codex/install.sh | sh"
   "Ollama|ollama|curl -fsSL https://ollama.com/install.sh | sh"
   "pi|pi|curl -fsSL https://pi.dev/install.sh | sh"
   "Antigravity CLI|agy|curl -fsSL https://antigravity.google/cli/install.sh | bash"
@@ -160,6 +163,7 @@ link_configs() {
   link_conf mise/config.toml "$HOME/.config/mise/config.toml"
   link_conf gh/config.yml "$HOME/.config/gh/config.yml"
   link_conf ai/CLAUDE.md "$HOME/.claude/CLAUDE.md"
+  link_conf ai/AGENTS.md "$HOME/.codex/AGENTS.md"
   link_conf ai/AGENTS.md "$HOME/.gemini/config/AGENTS.md"
   link_conf ghostty/config "$HOME/.config/ghostty/config"
   link_conf sublime-merge/Preferences.sublime-settings "$MERGE_PREFS"
