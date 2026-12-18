@@ -6,6 +6,8 @@ window-padding-x = 15
 window-padding-y = 10
 
 # Keybinds
+# Send Ctrl+J for a newline in Codex through tmux.
+keybind = shift+enter=text:\x0a
 keybind = ctrl+insert=copy_to_clipboard
 keybind = shift+insert=paste_from_clipboard
 keybind = ctrl+shift+c=copy_to_clipboard:plain

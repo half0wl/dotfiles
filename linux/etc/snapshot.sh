@@ -183,7 +183,7 @@ LINKS=(
   "07-dev-toolshed|$CFG/nvim|nvim"
   "07-dev-toolshed|$CFG/mise/config.toml|mise/config.toml"
   "07-dev-toolshed|$CFG/gh/config.yml|gh/config.yml"
-  "07-dev-toolshed|$HOME/.claude/CLAUDE.md|ai/CLAUDE.md"
+  "07-dev-toolshed|$HOME/.claude/CLAUDE.md|ai/AGENTS.md"
   "07-dev-toolshed|$HOME/.codex/AGENTS.md|ai/AGENTS.md"
   "07-dev-toolshed|$HOME/.gemini/config/AGENTS.md|ai/AGENTS.md"
   "08-keyd|$CFG/keyd/default.conf|keyd/default.conf"

@@ -18,7 +18,7 @@
 #   ~/.config/nvim                     nvim/
 #   ~/.config/mise/config.toml         mise/
 #   ~/.config/gh/config.yml            gh/ (prefs only; auth stays out)
-#   ~/.claude/CLAUDE.md                ai/CLAUDE.md (-> AGENTS.md)
+#   ~/.claude/CLAUDE.md                ai/AGENTS.md
 #   ~/.codex/AGENTS.md                 ai/AGENTS.md
 #   ~/.gemini/config/AGENTS.md         ai/AGENTS.md
 #   ~/.config/ghostty/config           ghostty/config
@@ -26,6 +26,8 @@
 #   /etc/apt/sources.list.d/sublime-text.list   apt/sources.list.d/
 #
 # Notes:
+#   * Copy codex/config.toml only on first install. Codex writes private
+#     project paths and trust decisions to ~/.codex/config.toml.
 #   * `mise use -g <tool>` edits conf/mise/config.toml through the link.
 #   * GitHub auth is manual: gh auth login && gh auth setup-git.
 #   * Installers piped from curl only run when the tool is missing.
@@ -162,11 +164,22 @@ link_configs() {
   link_conf nvim "$HOME/.config/nvim"
   link_conf mise/config.toml "$HOME/.config/mise/config.toml"
   link_conf gh/config.yml "$HOME/.config/gh/config.yml"
-  link_conf ai/CLAUDE.md "$HOME/.claude/CLAUDE.md"
+  apply "create ~/.agents/proposals" mkdir -p -- "$HOME/.agents/proposals"
+  link_conf ai/AGENTS.md "$HOME/.claude/CLAUDE.md"
   link_conf ai/AGENTS.md "$HOME/.codex/AGENTS.md"
   link_conf ai/AGENTS.md "$HOME/.gemini/config/AGENTS.md"
   link_conf ghostty/config "$HOME/.config/ghostty/config"
   link_conf sublime-merge/Preferences.sublime-settings "$MERGE_PREFS"
+}
+
+seed_codex_config() {
+  local config="$HOME/.codex/config.toml"
+  if [[ -e $config || -L $config ]]; then
+    skip "~/.codex/config.toml already exists"
+    return
+  fi
+  apply "create ~/.codex/config.toml" \
+    install -D -m 600 "$CONF_DIR/codex/config.toml" "$config"
 }
 
 # Run the version manager from / so no project-local config is picked up.
@@ -406,6 +419,7 @@ main() {
 
   install_packages
   link_configs
+  seed_codex_config
   install_mise_tools
   install_sublime_merge
   install_ghostty
