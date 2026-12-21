@@ -21,6 +21,9 @@
 #   ~/.claude/CLAUDE.md                ai/AGENTS.md
 #   ~/.codex/AGENTS.md                 ai/AGENTS.md
 #   ~/.gemini/config/AGENTS.md         ai/AGENTS.md
+#   ~/.agents/skills/<skill>           ai/skills/<skill>
+#   ~/.claude/skills/<skill>           ai/skills/<skill>
+#   ~/.gemini/config/skills/<skill>    ai/skills/<skill>
 #   ~/.config/ghostty/config           ghostty/config
 #   ~/.config/sublime-merge/Packages/User/Preferences.sublime-settings
 #   /etc/apt/sources.list.d/sublime-text.list   apt/sources.list.d/
@@ -75,6 +78,7 @@ CLI_PACKAGES=(
   git
   curl
   socat
+  whois
   libfuse2t64
   bubblewrap
   fd-find
@@ -111,6 +115,17 @@ CURL_INSTALLERS=(
   "Ollama|ollama|curl -fsSL https://ollama.com/install.sh | sh"
   "pi|pi|curl -fsSL https://pi.dev/install.sh | sh"
   "Antigravity CLI|agy|curl -fsSL https://antigravity.google/cli/install.sh | bash"
+)
+
+# Skills in conf/ai/skills/, linked into each AI harness's skill dir.
+AI_SKILLS=(
+  propose
+  write
+)
+AI_SKILL_DIRS=(
+  "$HOME/.agents/skills"
+  "$HOME/.claude/skills"
+  "$HOME/.gemini/config/skills"
 )
 
 VM_PACKAGES=(
@@ -154,6 +169,17 @@ install_packages() {
   done
 }
 
+ensure_dir() { # dir
+  local dir=$1
+  if [[ -d $dir ]]; then
+    skip "$(pretty "$dir") exists"
+  elif [[ -e $dir || -L $dir ]]; then
+    die "$(pretty "$dir") exists but is not a directory"
+  else
+    apply "create $(pretty "$dir")" mkdir -p -- "$dir"
+  fi
+}
+
 link_configs() {
   step "Configs"
   link_conf git/gitconfig "$HOME/.gitconfig"
@@ -164,10 +190,16 @@ link_configs() {
   link_conf nvim "$HOME/.config/nvim"
   link_conf mise/config.toml "$HOME/.config/mise/config.toml"
   link_conf gh/config.yml "$HOME/.config/gh/config.yml"
-  apply "create ~/.agents/proposals" mkdir -p -- "$HOME/.agents/proposals"
+  ensure_dir "$HOME/.agents/proposals"
   link_conf ai/AGENTS.md "$HOME/.claude/CLAUDE.md"
   link_conf ai/AGENTS.md "$HOME/.codex/AGENTS.md"
   link_conf ai/AGENTS.md "$HOME/.gemini/config/AGENTS.md"
+  local dir skill
+  for dir in "${AI_SKILL_DIRS[@]}"; do
+    for skill in "${AI_SKILLS[@]}"; do
+      link_conf "ai/skills/$skill" "$dir/$skill"
+    done
+  done
   link_conf ghostty/config "$HOME/.config/ghostty/config"
   link_conf sublime-merge/Preferences.sublime-settings "$MERGE_PREFS"
 }
@@ -175,15 +207,30 @@ link_configs() {
 seed_codex_config() {
   local config="$HOME/.codex/config.toml"
   if [[ -e $config || -L $config ]]; then
-    skip "~/.codex/config.toml already exists"
+    skip "$(pretty "$config") already exists"
     return
   fi
-  apply "create ~/.codex/config.toml" \
+  apply "create $(pretty "$config")" \
     install -D -m 600 "$CONF_DIR/codex/config.toml" "$config"
 }
 
 # Run the version manager from / so no project-local config is picked up.
 mise_at_root() { (cd / && "$MISE_BIN" "$@"); }
+
+# Run the version manager against one isolated sidecar *.mise.toml file.
+mise_sidecar() { # config-file args...
+  local cfg=$1 dir base
+  shift
+  dir=$(dirname -- "$cfg")
+  base=$(basename -- "$cfg")
+  (
+    cd / &&
+      MISE_GLOBAL_CONFIG_FILE="$cfg" \
+        MISE_OVERRIDE_CONFIG_FILENAMES="$base" \
+        MISE_TRUSTED_CONFIG_PATHS="$dir" \
+        "$MISE_BIN" "$@"
+  )
+}
 
 install_mise_tools() {
   step "Versioned tools"
@@ -197,7 +244,7 @@ install_mise_tools() {
       sh -c 'curl -fsSL "$1" | sh' _ "$MISE_INSTALLER"
   fi
   if ((DRY_RUN)) && [[ ! -x $MISE_BIN ]]; then
-    would "install the tools in conf/mise/config.toml"
+    would "install the tools in conf/mise/config.toml and skill configs"
     return 0
   fi
 
@@ -206,13 +253,27 @@ install_mise_tools() {
   export MISE_GLOBAL_CONFIG_FILE="$CONF_DIR/mise/config.toml"
   if mise_at_root install --dry-run-code >/dev/null 2>&1; then
     skip "all tools in conf/mise/config.toml already installed"
-    return 0
+  else
+    local missing
+    missing=$(mise_at_root ls --missing 2>/dev/null |
+      awk '{print $1}' | sort -u | paste -sd' ' -)
+    apply "install ${missing:-missing tools}" \
+      mise_at_root install --yes
   fi
-  local missing
-  missing=$(mise_at_root ls --missing 2>/dev/null |
-    awk '{print $1}' | sort -u | paste -sd' ' -)
-  apply "install ${missing:-missing tools}" \
-    mise_at_root install --yes
+
+  local cfg rel sidecar_missing
+  for cfg in "$CONF_DIR"/ai/skills/*/scripts/*.mise.toml; do
+    [[ -f $cfg ]] || continue
+    rel=${cfg#"$CONF_DIR/"}
+    if mise_sidecar "$cfg" install --dry-run-code >/dev/null 2>&1; then
+      skip "all tools in conf/$rel already installed"
+      continue
+    fi
+    sidecar_missing=$({ mise_sidecar "$cfg" ls --missing 2>/dev/null ||
+      true; } | awk '{print $1}' | sort -u | paste -sd' ' -)
+    apply "install ${sidecar_missing:-missing tools} (conf/$rel)" \
+      mise_sidecar "$cfg" install --yes
+  done
 }
 
 # ---------------------------------------------------------------------------
@@ -298,9 +359,9 @@ bridge_cidr() { # ipv4|ipv6
     true)
   local ip=${addr%/*} mask=${addr#*/}
   case $addr in
-    "" | none) ;;
-    *:*) printf '%s:/%s\n' "${ip%:*}" "$mask" ;;
-    *) printf '%s.0/%s\n' "${ip%.*}" "$mask" ;;
+  "" | none) ;;
+  *:*) printf '%s:/%s\n' "${ip%:*}" "$mask" ;;
+  *) printf '%s.0/%s\n' "${ip%.*}" "$mask" ;;
   esac
 }
 

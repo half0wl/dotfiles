@@ -267,8 +267,8 @@ link_line() {
 }
 
 section_links() {
-  local entry script dst target src wp profile ok=0 total=0
-  local -a links resample hide
+  local entry script dst target src dir wp profile ok=0 total=0
+  local -a links resample hide ai_skills ai_skill_dirs
   links=("${LINKS[@]}")
 
   wp=$(settings 05-config-bt-audio WP_SRC)
@@ -281,6 +281,13 @@ section_links() {
   for src in "${hide[@]}"; do
     links+=("25-config-kde-debloat|$SHARE/applications/$src|\
 applications/$src")
+  done
+  load ai_skills 07-dev-toolshed AI_SKILLS
+  load ai_skill_dirs 07-dev-toolshed AI_SKILL_DIRS
+  for dir in "${ai_skill_dirs[@]}"; do
+    for src in "${ai_skills[@]}"; do
+      links+=("07-dev-toolshed|$dir/$src|ai/skills/$src")
+    done
   done
   if profile=$(firefox_profile); then
     links+=("26-config-app-firefox|$profile/user.js|$CFG/ff/user-prefs.js")
